@@ -41,7 +41,12 @@ INITIAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/n
 # ── 2. Run Workspace Scan ────────────────────────────────────────────────
 echo "--- Running workspace_scan.sh ---"
 # Run as user to ensure git commands work correctly
-WORKSPACE_SCAN_OUTPUT=$(su - "$USER" -c "$SCRIPT_DIR/workspace_scan.sh -s")
+su - "$USER" -c "$SCRIPT_DIR/workspace_scan.sh -s" > "${SCRIPT_DIR}/workspace_scan.log" 2>&1
+WORKSPACE_SCAN_OUTPUT=$(awk '/SUMMARY/{y=1} y' "${SCRIPT_DIR}/workspace_scan.log" | sed -r 's/\x1B\[[0-9;]*[mK]//g')
+# If the summary is empty (e.g., no issues found and no explicit summary), capture the last few lines for context.
+if [ -z "$WORKSPACE_SCAN_OUTPUT" ]; then
+    WORKSPACE_SCAN_OUTPUT=$(tail -n 10 "${SCRIPT_DIR}/workspace_scan.log" | sed -r 's/\x1B\[[0-9;]*[mK]//g')
+fi
 
 # ── 3. Run all cleanup modules ────────────────────────────────────────────────
 echo "--- Running clean_all.sh ---"

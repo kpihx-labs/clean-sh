@@ -153,10 +153,14 @@ while IFS= read -r -d '' f; do
 done < <(find "$ROOT" "${PRUNE[@]}" -type f -name ".env" -print0 2>/dev/null)
 
 count_secrets=0
+count_unignored_secrets=0
 while IFS=$'\t' read -r _ rpath sz age gitstatus; do
   printf "  ${RED}%-44s${RST}  ${YEL}%6s${RST}  ${DIM}%12s${RST}  %b\n" \
     "$rpath" "$sz" "$age" "$gitstatus"
   (( count_secrets++ )) || true
+  if [[ "$gitstatus" == *"NOT gitignored"* ]]; then
+    (( count_unignored_secrets++ )) || true
+  fi
 done < <(sort_items secrets)
 [[ $count_secrets -eq 0 ]] && echo -e "  ${GRN}None found.${RST}"
 
@@ -268,4 +272,12 @@ echo -e "  ${YEL}Python venvs :${RST}    $count_venvs"
 echo -e "  ${YEL}node_modules :${RST}    $count_nm"
 echo -e "  ${DIM}Build artifacts :${RST} $count_build"
 echo -e "  ${RED}Large files :${RST}     $count_large"
+
+if (( count_unignored_secrets > 0 )); then
+  echo -e "\n${BLD}${RED}🚨 ALERT: $count_unignored_secrets .env files are NOT gitignored! Please secure them immediately.${RST}"
+fi
+echo ""
+if (( count_unignored_secrets > 0 )); then
+  echo -e "\n${BLD}${RED}🚨 ALERT: $count_unignored_secrets .env files are NOT gitignored! Please secure them immediately.${RST}"
+fi
 echo ""

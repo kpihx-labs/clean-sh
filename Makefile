@@ -1,6 +1,7 @@
 .DEFAULT_GOAL := help
 BRANCH        := $(shell git rev-parse --abbrev-ref HEAD)
-USER_HOME     := $(shell grep '^USER_HOME=' .env 2>/dev/null | cut -d= -f2)
+USER_VAL      := $(shell grep '^USER=' .env 2>/dev/null | cut -d= -f2)
+USER_HOME     := /home/$(USER_VAL)
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?##' $(MAKEFILE_LIST) | \
@@ -28,9 +29,9 @@ install:  ## Install systemd units and enable timer — requires sudo
 purge:  ## Disable timer and remove unit files — requires sudo
 	@sudo bash purge.sh
 
-test-run:  ## Simulate the weekly service run (reads USER_HOME from .env)
-	@if [ -z "$(USER_HOME)" ]; then \
-		echo "❌ USER_HOME not set in .env"; exit 1; \
+test-run:  ## Simulate the weekly service run (reads USER from .env)
+	@if [ -z "$(USER_VAL)" ]; then \
+		echo "❌ USER not set in .env"; exit 1; \
 	fi
 	@echo "→ Running as root with HOME=$(USER_HOME)"
 	@sudo HOME=$(USER_HOME) bash auto_clean.sh
