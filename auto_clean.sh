@@ -16,14 +16,15 @@ else
     echo "⚠️ [$(date)] $SCRIPT_DIR/.env not found — Telegram notification will be skipped."
 fi
 
-# USER_HOME from .env takes priority over $HOME (which sudo resets to /root).
-# export so all child scripts (clean_work.sh, clean_vscode.sh, etc.) inherit it.
-USER_HOME="${USER_HOME:-$HOME}"
-export HOME="$USER_HOME"
+# Define USER_HOME explicitly based on the USER variable from .env
+# This ensures consistency even when run via sudo, which might change $HOME
+USER="${USER:-$(whoami)}" # Get user from .env or current user
+USER_HOME="/home/$USER"
+export HOME="$USER_HOME" # Export for child scripts
 
 # Build --exclude flags from DU_EXCLUDES (space-separated subdirs of $USER_HOME)
 _build_excludes() {
-    local base="$1"
+    local base="$USER_HOME"
     local args=()
     for dir in ${DU_EXCLUDES:-}; do
         args+=(--exclude="$base/$dir")
