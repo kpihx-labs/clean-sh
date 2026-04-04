@@ -41,14 +41,16 @@ show_infos() {
     echo -e "${PURPLE}=== WORKSPACE ANALYSIS (Top $TOP_N Projects) ===${NC}
 "
     du -h -d 2 ~/Work 2>/dev/null | sort -hr | head -n "$TOP_N"
-    
+
     echo -e "
 ${YELLOW}[DEPENDENCIES SCAN]${NC}"
-    local venvs=$(find ~/Work -type d \( -name "venv" -o -name ".venv" -o -name "env" \) -prune | wc -l)
-    local nodes=$(find ~/Work -type d -name "node_modules" -prune | wc -l)
+    local venvs
+    venvs=$(find ~/Work -type d \( -name "venv" -o -name ".venv" -o -name "env" \) -prune 2>/dev/null | wc -l)
+    local nodes
+    nodes=$(find ~/Work -type d -name "node_modules" -prune 2>/dev/null | wc -l)
     echo "Environments (venv/env): $venvs found."
     echo "Node Modules (node_modules): $nodes found."
-    
+
     echo -e "
 ${YELLOW}[GIT STORAGE]${NC}"
     echo "Total .git size: $(find ~/Work -name ".git" -type d -prune -exec du -sh {} + 2>/dev/null | awk '{s+=$1} END {print s/1024 " MB"}')"
@@ -57,19 +59,17 @@ ${YELLOW}[GIT STORAGE]${NC}"
 clean_safe() {
     echo -e "
 ${BLUE}>>> STEP: SAFE WORK CLEANUP (Optimization)${NC}"
-    
-    # Git GC
+
     if confirm "Optimize Git histories (git gc)"; then
-        find ~/Work -name ".git" -type d -prune | while read gitdir; do
+        find ~/Work -name ".git" -type d -prune 2>/dev/null | while read -r gitdir; do
             repo=$(dirname "$gitdir")
             echo -e "${GREEN}[OPT]${NC} Compressing $(basename "$repo")..."
             (cd "$repo" && git gc --quiet --prune=now)
         done
     fi
 
-    # Pycache & Builds
     if confirm "Remove Python/Build temp files (__pycache__, .pytest_cache, etc.)"; then
-        find ~/Work -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".ruff_cache" -o -name ".ipynb_checkpoints" \) -exec rm -rf {} +
+        find ~/Work -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".ruff_cache" -o -name ".ipynb_checkpoints" \) -exec rm -rf {} + 2>/dev/null || true
         echo -e "${GREEN}[SUCCESS]${NC} Temp files removed."
     fi
 }
@@ -77,11 +77,12 @@ ${BLUE}>>> STEP: SAFE WORK CLEANUP (Optimization)${NC}"
 clean_purge() {
     echo -e "
 ${RED}>>> STEP: PURGE WORK CLEANUP (Dependencies)${NC}"
-    
-    local deps=$(find ~/Work -type d \( -name "venv" -o -name ".venv" -o -name "node_modules" \) -prune)
+
+    local deps
+    deps=$(find ~/Work -type d \( -name "venv" -o -name ".venv" -o -name "node_modules" \) -prune 2>/dev/null)
     if [ -n "$deps" ]; then
         echo -e "${YELLOW}Found the following dependency folders:${NC}"
-        du -sh $deps
+        du -sh $deps 2>/dev/null
         if confirm "Remove ALL these dependency folders"; then
             echo "$deps" | xargs rm -rf
             echo -e "${GREEN}[SUCCESS]${NC} Environments and node_modules purged."
@@ -91,23 +92,24 @@ ${RED}>>> STEP: PURGE WORK CLEANUP (Dependencies)${NC}"
     fi
 }
 
-# Parsing
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -i|--infos) MODE_INFOS=true ;;
-        -s|--safe) MODE_SAFE=true ;;
+        -s|--safe)  MODE_SAFE=true ;;
         -p|--purge) MODE_PURGE=true ;;
-        --top) shift; TOP_N=$1 ;;
-        -h|--help) usage ;;
-        *|--system) ;; *) echo "Unknown: $1"; usage ;;
+        --top)      shift; TOP_N=$1 ;;
+        -h|--help)  usage ;;
+        --system|-y) ;; # accepted silently (passed by clean_all.sh)
+        *) echo "Unknown option: $1"; usage ;;
     esac
     shift
 done
 
 if [ "$MODE_INFOS" = true ]; then show_infos; exit 0; fi
-INITIAL_SPACE=$(du -s ~/Work | awk '{print $1}')
-[ "$MODE_SAFE" = true ] && clean_safe
+
+INITIAL_SPACE=$(du -s ~/Work 2>/dev/null | awk '{print $1}' || echo 0)
+[ "$MODE_SAFE"  = true ] && clean_safe
 [ "$MODE_PURGE" = true ] && clean_purge
-FINAL_SPACE=$(du -s ~/Work | awk '{print $1}')
+FINAL_SPACE=$(du -s ~/Work 2>/dev/null | awk '{print $1}' || echo 0)
 echo -e "
 ${GREEN}Workspace Saved Space: $(((INITIAL_SPACE - FINAL_SPACE)/1024)) MB${NC}"

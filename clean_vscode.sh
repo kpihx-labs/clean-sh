@@ -101,17 +101,18 @@ clean_purge() {
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         -i|--infos) MODE_INFOS=true ;;
-        -s|--safe) MODE_SAFE=true ;;
+        -s|--safe)  MODE_SAFE=true ;;
         -p|--purge) MODE_PURGE=true ;;
-        *|--system) ;;
+        --system|-y) ;; # accepted silently (passed by clean_all.sh)
+        *) ;;
     esac
     shift
 done
 
 if [ "$MODE_INFOS" = true ]; then show_infos; exit 0; fi
 
-INITIAL_SPACE=$(du -sk "$VSCODE_DIR" 2>/dev/null | awk '{print $1}')
-[ "$MODE_SAFE" = true ] && clean_safe
+INITIAL_SPACE=$(du -sk "$VSCODE_DIR" 2>/dev/null | awk '{print $1}' || echo 0)
+[ "$MODE_SAFE"  = true ] && clean_safe
 [ "$MODE_PURGE" = true ] && clean_purge
-FINAL_SPACE=$(du -sk "$VSCODE_DIR" 2>/dev/null | awk '{print $1}')
+FINAL_SPACE=$(du -sk "$VSCODE_DIR" 2>/dev/null | awk '{print $1}' || echo 0)
 echo -e "\n${GREEN}VSCode Space Saved: $(((INITIAL_SPACE - FINAL_SPACE)/1024)) MB${NC}"

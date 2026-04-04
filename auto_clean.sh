@@ -7,7 +7,6 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-USER_HOME="$HOME"   # Environment=HOME=/home/kpihx set in clean-system.service
 
 # ── Load secrets and config ───────────────────────────────────────────────────
 if [[ -f "$SCRIPT_DIR/.env" ]]; then
@@ -16,6 +15,11 @@ if [[ -f "$SCRIPT_DIR/.env" ]]; then
 else
     echo "⚠️ [$(date)] $SCRIPT_DIR/.env not found — Telegram notification will be skipped."
 fi
+
+# USER_HOME from .env takes priority over $HOME (which sudo resets to /root).
+# export so all child scripts (clean_work.sh, clean_vscode.sh, etc.) inherit it.
+USER_HOME="${USER_HOME:-$HOME}"
+export HOME="$USER_HOME"
 
 # Build --exclude flags from DU_EXCLUDES (space-separated subdirs of $USER_HOME)
 _build_excludes() {
@@ -27,11 +31,11 @@ _build_excludes() {
     echo "${args[@]:-}"
 }
 
-echo "🚀 [$(date)] Starting Automated Weekly Cleanup (as Root)"
+echo "🚀 [$(date)] Starting Automated Weekly Cleanup (as Root) — HOME=$HOME"
 
 # ── 1. Baseline measurements ──────────────────────────────────────────────────
 INITIAL_SPACE_ROOT=$(df / | tail -1 | awk '{print $3}')
-INITIAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/null | awk '{print $1}')
+INITIAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/null | awk '{print $1}' || echo 0)
 
 # ── 2. Run all cleanup modules ────────────────────────────────────────────────
 echo "--- Running clean_all.sh ---"
@@ -40,7 +44,7 @@ printf "y\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\n" | "$SCRIPT
 # ── 3. Post-cleanup analysis ──────────────────────────────────────────────────
 echo "--- Post-Cleanup Analysis ---"
 FINAL_SPACE_ROOT=$(df / | tail -1 | awk '{print $3}')
-FINAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/null | awk '{print $1}')
+FINAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/null | awk '{print $1}' || echo 0)
 
 DISK_USAGE=$(df -h / | tail -1 | awk '{print $5}')
 DISK_FREE=$(df -h / | tail -1 | awk '{print $4}')
@@ -50,8 +54,8 @@ TOP_HOME=$(du -h --max-depth=1 "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/d
 # Target known large dirs only — avoids full / scan and the RAM spike it causes
 TOP_ROOT=$(du -xh -d 1 /var /usr /home /opt 2>/dev/null | sort -hr | head -n 6 | tail -n 5)
 
-SAVED_KB=$((INITIAL_SPACE_ROOT - FINAL_SPACE_ROOT + INITIAL_SPACE_HOME - FINAL_SPACE_HOME))
-SAVED_MB=$((SAVED_KB / 1024))
+SAVED_KB=$(( (INITIAL_SPACE_ROOT - FINAL_SPACE_ROOT) + (INITIAL_SPACE_HOME - FINAL_SPACE_HOME) ))
+SAVED_MB=$(( SAVED_KB / 1024 ))
 
 # ── 4. Telegram notification (best-effort — skipped if token not available) ───
 if [[ -n "${TELEGRAM_UBUNTU_TOKEN:-}" ]] && [[ -n "${CHAT_ID:-}" ]]; then
