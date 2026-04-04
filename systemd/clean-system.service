@@ -1,0 +1,14 @@
+[Unit]
+Description=Weekly System Cleanup and Analysis (Root)
+After=network.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=/home/kpihx
+ExecStart=/home/kpihx/Work/sh/clean/auto_clean.sh
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
