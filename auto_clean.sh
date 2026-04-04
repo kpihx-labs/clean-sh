@@ -37,11 +37,16 @@ echo "🚀 [$(date)] Starting Automated Weekly Cleanup (as Root) — HOME=$HOME"
 INITIAL_SPACE_ROOT=$(df / | tail -1 | awk '{print $3}')
 INITIAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/null | awk '{print $1}' || echo 0)
 
-# ── 2. Run all cleanup modules ────────────────────────────────────────────────
+# ── 2. Run Workspace Scan ────────────────────────────────────────────────
+echo "--- Running workspace_scan.sh ---"
+# Run as user to ensure git commands work correctly
+WORKSPACE_SCAN_OUTPUT=$(su - "$USER" -c "$SCRIPT_DIR/workspace_scan.sh -s")
+
+# ── 3. Run all cleanup modules ────────────────────────────────────────────────
 echo "--- Running clean_all.sh ---"
 printf "y\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\n" | "$SCRIPT_DIR/clean_all.sh" -s -y
 
-# ── 3. Post-cleanup analysis ──────────────────────────────────────────────────
+# ── 4. Post-cleanup analysis ──────────────────────────────────────────────────
 echo "--- Post-Cleanup Analysis ---"
 FINAL_SPACE_ROOT=$(df / | tail -1 | awk '{print $3}')
 FINAL_SPACE_HOME=$(du -s "$USER_HOME" $(_build_excludes "$USER_HOME") 2>/dev/null | awk '{print $1}' || echo 0)
@@ -57,7 +62,7 @@ TOP_ROOT=$(du -xh -d 1 /var /usr /home /opt 2>/dev/null | sort -hr | head -n 6 |
 SAVED_KB=$(( (INITIAL_SPACE_ROOT - FINAL_SPACE_ROOT) + (INITIAL_SPACE_HOME - FINAL_SPACE_HOME) ))
 SAVED_MB=$(( SAVED_KB / 1024 ))
 
-# ── 4. Telegram notification (best-effort — skipped if token not available) ───
+# ── 5. Telegram notification (best-effort — skipped if token not available) ───
 if [[ -n "${TELEGRAM_UBUNTU_TOKEN:-}" ]] && [[ -n "${CHAT_ID:-}" ]]; then
     MESSAGE="🧹 *KpihX Weekly Cleanup Report* 🚀
 
@@ -73,6 +78,11 @@ ${TOP_HOME}
 📂 *Top 5 System Folders:*
 \`\`\`
 ${TOP_ROOT}
+\`\`\`
+
+🔍 *Workspace Scan:*
+\`\`\`
+${WORKSPACE_SCAN_OUTPUT}
 \`\`\`"
 
     curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_UBUNTU_TOKEN}/sendMessage" \
