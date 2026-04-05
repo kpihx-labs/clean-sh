@@ -33,4 +33,4 @@ systemctl reset-failed 2>/dev/null || true
 
 echo ""
 echo "✅ clean-system purged. Unit files removed, timer disabled."
-echo "   Logs are preserved in logs/ — remove manually if no longer needed."
+echo "   Logs are preserved in /var/log/clean-system/ — remove manually if no longer needed."

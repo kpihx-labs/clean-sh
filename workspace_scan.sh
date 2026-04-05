@@ -143,9 +143,16 @@ while IFS= read -r -d '' f; do
 
   lines=$(wc -l < "$f" 2>/dev/null || echo 0)
   key=$(sort_key_lines "$f")
-  ignored=$(git -C "$(dirname "$f")" check-ignore -q "$f" 2>/dev/null \
-    && printf "${GRN}gitignored${RST}" \
-    || printf "${RED}NOT gitignored ⚠${RST}")
+  _repo=$(git -C "$(dirname "$f")" rev-parse --show-toplevel 2>/dev/null || echo "")
+  if [[ -z "$_repo" ]]; then
+    ignored="${DIM}no git repo${RST}"
+  elif git -C "$_repo" ls-files --error-unmatch "$f" &>/dev/null; then
+    ignored="${RED}TRACKED IN GIT ⚠⚠⚠${RST}"
+  elif ! git -C "$_repo" check-ignore -q "$f" &>/dev/null; then
+    ignored="${YEL}NOT gitignored ⚠${RST}"
+  else
+    ignored="${GRN}gitignored ✓${RST}"
+  fi
 
   printf "%s\t%s\t%s\t%s\t%s\n" \
     "$key" "$(rel_path "$f")" "${lines}L" "$(mod_ago "$f")" "$ignored" \
@@ -158,7 +165,7 @@ while IFS=$'\t' read -r _ rpath sz age gitstatus; do
   printf "  ${RED}%-44s${RST}  ${YEL}%6s${RST}  ${DIM}%12s${RST}  %b\n" \
     "$rpath" "$sz" "$age" "$gitstatus"
   (( count_secrets++ )) || true
-  if [[ "$gitstatus" == *"NOT gitignored"* ]]; then
+  if [[ "$gitstatus" == *"TRACKED"* ]] || [[ "$gitstatus" == *"NOT gitignored"* ]]; then
     (( count_unignored_secrets++ )) || true
   fi
 done < <(sort_items secrets)
@@ -274,10 +281,6 @@ echo -e "  ${DIM}Build artifacts :${RST} $count_build"
 echo -e "  ${RED}Large files :${RST}     $count_large"
 
 if (( count_unignored_secrets > 0 )); then
-  echo -e "\n${BLD}${RED}🚨 ALERT: $count_unignored_secrets .env files are NOT gitignored! Please secure them immediately.${RST}"
-fi
-echo ""
-if (( count_unignored_secrets > 0 )); then
-  echo -e "\n${BLD}${RED}🚨 ALERT: $count_unignored_secrets .env files are NOT gitignored! Please secure them immediately.${RST}"
+  echo -e "\n${BLD}${RED}🚨 ALERT: $count_unignored_secrets .env file(s) at risk (tracked by git or not gitignored)! Secure them immediately.${RST}"
 fi
 echo ""

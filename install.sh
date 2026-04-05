@@ -27,11 +27,13 @@ echo "   ✓ Running as root, unit files found"
 # ── 2. Install systemd units ───────────────────────────────────────────────────
 echo "→ [install] Installing systemd units..."
 
-cp "$SERVICE_SRC" "$SYSTEMD_DIR/clean-system.service"
-cp "$TIMER_SRC"   "$SYSTEMD_DIR/clean-system.timer"
+sed "s|@SCRIPT_DIR@|$SCRIPT_DIR|g" "$SERVICE_SRC" > "$SYSTEMD_DIR/clean-system.service"
+cp "$TIMER_SRC" "$SYSTEMD_DIR/clean-system.timer"
 chmod 644 "$SYSTEMD_DIR/clean-system.service" "$SYSTEMD_DIR/clean-system.timer"
+mkdir -p /var/log/clean-system
 
 echo "   ✓ Units installed to $SYSTEMD_DIR/"
+echo "   ✓ Log directory: /var/log/clean-system/"
 
 # ── 3. Enable and start timer ─────────────────────────────────────────────────
 echo "→ [install] Reloading systemd and enabling timer..."
