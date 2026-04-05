@@ -52,7 +52,7 @@ fi
 
 # ── 3. Run all cleanup modules ────────────────────────────────────────────────
 echo "--- Running clean_all.sh ---"
-printf "y\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\ny\n" | "$SCRIPT_DIR/clean_all.sh" -s -y
+printf 'y%.0s' {1..100} | "$SCRIPT_DIR/clean_all.sh" -s -y
 
 # ── 4. Post-cleanup analysis ──────────────────────────────────────────────────
 echo "--- Post-Cleanup Analysis ---"
