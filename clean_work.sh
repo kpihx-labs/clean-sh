@@ -23,7 +23,7 @@ usage() {
     echo -e "${BLUE}Usage: $0 [OPTIONS]${NC}"
     echo "Options:"
     echo "  -i, --infos     Show project analysis and top folders"
-    echo "  -s, --safe      Safe cleanup: Compress Git history & Remove pycache"
+    echo "  -s, --safe      Safe cleanup: Compress Git history, remove pycache & build artifacts"
     echo "  -p, --purge     Purge cleanup: Interactive removal of venv/node_modules"
     echo "  --top N         Set number of top folders for analysis (Default: 10)"
     echo "  -h, --help      Display this help"
@@ -40,20 +40,20 @@ confirm() {
 show_infos() {
     echo -e "${PURPLE}=== WORKSPACE ANALYSIS (Top $TOP_N Projects) ===${NC}
 "
-    du -h -d 2 ~/Work 2>/dev/null | sort -hr | head -n "$TOP_N"
+    du -h -d 2 $HOME/Work 2>/dev/null | sort -hr | head -n "$TOP_N"
 
     echo -e "
 ${YELLOW}[DEPENDENCIES SCAN]${NC}"
     local venvs
-    venvs=$(find ~/Work -type d \( -name "venv" -o -name ".venv" -o -name "env" \) -prune 2>/dev/null | wc -l)
+    venvs=$(find $HOME/Work -type d \( -name "venv" -o -name ".venv" -o -name "env" \) -prune 2>/dev/null | wc -l)
     local nodes
-    nodes=$(find ~/Work -type d -name "node_modules" -prune 2>/dev/null | wc -l)
+    nodes=$(find $HOME/Work -type d -name "node_modules" -prune 2>/dev/null | wc -l)
     echo "Environments (venv/env): $venvs found."
     echo "Node Modules (node_modules): $nodes found."
 
     echo -e "
 ${YELLOW}[GIT STORAGE]${NC}"
-    echo "Total .git size: $(find ~/Work -name ".git" -type d -prune -exec du -sh {} + 2>/dev/null | awk '{s+=$1} END {print s/1024 " MB"}')"
+    echo "Total .git size: $(find $HOME/Work -name ".git" -type d -prune -exec du -sh {} + 2>/dev/null | awk '{s+=$1} END {print s/1024 " MB"}')"
 }
 
 clean_safe() {
@@ -61,7 +61,7 @@ clean_safe() {
 ${BLUE}>>> STEP: SAFE WORK CLEANUP (Optimization)${NC}"
 
     if confirm "Optimize Git histories (git gc)"; then
-        find ~/Work -name ".git" -type d -prune 2>/dev/null | while read -r gitdir; do
+        find $HOME/Work -name ".git" -type d -prune 2>/dev/null | while read -r gitdir; do
             repo=$(dirname "$gitdir")
             echo -e "${GREEN}[OPT]${NC} Compressing $(basename "$repo")..."
             (cd "$repo" && git gc --quiet --prune=now)
@@ -69,8 +69,20 @@ ${BLUE}>>> STEP: SAFE WORK CLEANUP (Optimization)${NC}"
     fi
 
     if confirm "Remove Python/Build temp files (__pycache__, .pytest_cache, etc.)"; then
-        find ~/Work -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".ruff_cache" -o -name ".ipynb_checkpoints" \) -exec rm -rf {} + 2>/dev/null || true
+        find $HOME/Work -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".ruff_cache" -o -name ".ipynb_checkpoints" \) -exec rm -rf {} + 2>/dev/null || true
         echo -e "${GREEN}[SUCCESS]${NC} Temp files removed."
+    fi
+
+    local artifacts
+    artifacts=$(find $HOME/Work -type d \( -name "dist" -o -name "build" -o -name "target" -o -name ".next" \) \
+        -not -path "*/node_modules/*" -not -path "*/.git/*" -prune 2>/dev/null)
+    if [ -n "$artifacts" ]; then
+        echo -e "${YELLOW}[BUILD ARTIFACTS]${NC} Found:"
+        du -sh $artifacts 2>/dev/null | sort -hr
+        if confirm "Remove build artifacts (dist/, build/, target/, .next/)"; then
+            echo "$artifacts" | xargs rm -rf
+            echo -e "${GREEN}[SUCCESS]${NC} Build artifacts removed."
+        fi
     fi
 }
 
@@ -79,7 +91,7 @@ clean_purge() {
 ${RED}>>> STEP: PURGE WORK CLEANUP (Dependencies)${NC}"
 
     local deps
-    deps=$(find ~/Work -type d \( -name "venv" -o -name ".venv" -o -name "node_modules" \) -prune 2>/dev/null)
+    deps=$(find $HOME/Work -type d \( -name "venv" -o -name ".venv" -o -name "node_modules" \) -prune 2>/dev/null)
     if [ -n "$deps" ]; then
         echo -e "${YELLOW}Found the following dependency folders:${NC}"
         du -sh $deps 2>/dev/null
@@ -107,9 +119,9 @@ done
 
 if [ "$MODE_INFOS" = true ]; then show_infos; exit 0; fi
 
-INITIAL_SPACE=$(du -s ~/Work 2>/dev/null | awk '{print $1}' || echo 0)
+INITIAL_SPACE=$(du -s $HOME/Work 2>/dev/null | awk '{print $1}' || echo 0)
 [ "$MODE_SAFE"  = true ] && clean_safe
 [ "$MODE_PURGE" = true ] && clean_purge
-FINAL_SPACE=$(du -s ~/Work 2>/dev/null | awk '{print $1}' || echo 0)
+FINAL_SPACE=$(du -s $HOME/Work 2>/dev/null | awk '{print $1}' || echo 0)
 echo -e "
 ${GREEN}Workspace Saved Space: $(((INITIAL_SPACE - FINAL_SPACE)/1024)) MB${NC}"
