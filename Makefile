@@ -23,6 +23,12 @@ status:  ## git status --short
 log:  ## Show recent service logs via journald
 	@journalctl -u clean-system -n 50 --no-pager
 
+log-scan:  ## Show last workspace scan log
+	@tail -n 60 /var/log/clean-system/workspace_scan.log 2>/dev/null || echo "No scan log yet — run the service first."
+
+log-all:  ## Show full workspace scan log
+	@cat /var/log/clean-system/workspace_scan.log 2>/dev/null || echo "No scan log yet."
+
 install:  ## Install systemd units and enable timer — requires sudo
 	@sudo bash install.sh
 
