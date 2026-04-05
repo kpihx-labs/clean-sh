@@ -72,7 +72,8 @@ SAVED_MB=$(( SAVED_KB / 1024 ))
 
 # ── 5. Telegram notification (best-effort — skipped if token not available) ───
 if [[ -n "${TELEGRAM_UBUNTU_TOKEN:-}" ]] && [[ -n "${CHAT_ID:-}" ]]; then
-    MESSAGE="🧹 *KpihX Weekly Cleanup Report* 🚀
+    _PC_LABEL="${PC_NAME:-$(hostname)}"
+    MESSAGE="🧹 *${_PC_LABEL} Weekly Cleanup Report* 🚀
 
 ✅ *Status:* System Optimized!
 💾 *Root Usage:* ${DISK_USAGE} (${DISK_FREE} Free)

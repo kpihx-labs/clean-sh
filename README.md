@@ -7,20 +7,21 @@ Runs every Saturday at 10:00 via systemd timer; sends a Telegram report.
 
 ```
 clean/
-├── auto_clean.sh       # Root automation wrapper: orchestrates, analyzes, notifies
+├── auto_clean.sh       # Root automation: orchestrates, analyzes, notifies Telegram
 ├── clean_all.sh        # Orchestrator: calls all module scripts in order
-├── clean_snap.sh       # Module: snap cache cleanup
-├── clean_cache.sh      # Module: APT, pip, npm, bun, uv caches
-├── clean_vscode.sh     # Module: VSCode VSIX, Electron, logs, CachedData, WebStorage
-├── clean_work.sh       # Module: $HOME/Work/ temp files, build artifacts
+├── clean_snap.sh       # Module: snap revision cleanup
+├── clean_cache.sh      # Module: APT, pip, npm, bun, uv, browser caches
+├── clean_editors.sh    # Module: Wrapper for VSCode, Cursor, and Antigravity caches, logs, CachedData
+├── clean_work.sh       # Module: $HOME/Work/ pycache, build artifacts (dist/build/target/.next)
 ├── clean_docker.sh     # Module: docker prune (images, containers, volumes)
 ├── clean_ai.sh         # Module: AI model caches, unused weights
-├── install.sh          # Install systemd units + enable timer (sudo required)
-├── purge.sh            # Disable timer, remove unit files (sudo required)
+├── workspace_scan.sh   # Scanner: .env git status, venvs, node_modules, build artifacts, large files
+├── install.sh          # Generate + install systemd units, create log dir (sudo required)
+├── purge.sh            # Disable timer, remove units (sudo required)
 ├── systemd/
-│   ├── clean-system.service   # Source of truth — copy to /etc/systemd/system/
-│   └── clean-system.timer     # Source of truth — copy to /etc/systemd/system/
-└── logs/               # Legacy log dir — kept for old entries, no longer written
+│   ├── clean-system.service   # Template — @SCRIPT_DIR@ replaced by install.sh
+│   └── clean-system.timer     # Weekly Saturday 10:00
+└── .env                # Secrets + config (gitignored)
 ```
 
 ## Scheduling
@@ -29,66 +30,62 @@ clean/
 |------|--------|
 | Unit | `clean-system.timer` |
 | Schedule | Every Saturday at 10:00 (`OnCalendar=Sat *-*-* 10:00:00`) |
-| Persistent | Yes — catches missed runs if machine was off at 10:00 |
+| Persistent | Yes — catches missed runs if machine was off |
 | Installed at | `/etc/systemd/system/` |
 
 ## Logging
 
-All output goes to systemd journal. No custom log files.
+Service output → systemd journal. Workspace scan → `/var/log/clean-system/workspace_scan.log`.
 
 ```bash
-# Last 50 lines
-make log
-
-# or directly:
-journalctl -u clean-system -n 50
-
-# Full history
-journalctl -u clean-system
-
-# Since last week
-journalctl -u clean-system --since "7 days ago"
+make log        # journalctl -u clean-system -n 50
+make log-scan   # cat /var/log/clean-system/workspace_scan.log
 ```
-
-Retention managed by `systemd-journald` — no manual rotation needed.
 
 ## Secrets
 
-`auto_clean.sh` reads `TELEGRAM_UBUNTU_TOKEN` and `CHAT_ID` from the environment.
-The service uses `ExecStart=/bin/zsh -l -c '...'` so bw-env injects secrets via the login shell
-(`~/.zprofile` → `.kshrc` → `bw-env`). No `.env` file needed at runtime.
+`auto_clean.sh` sources `.env` from the same directory at runtime.
+Required keys: `TELEGRAM_UBUNTU_TOKEN`, `CHAT_ID`, `USER`.
+If token is unavailable, cleanup still runs — only the Telegram notification is skipped.
 
-If the token is unavailable at runtime (bw session expired), the cleanup still runs — only the
-Telegram notification is skipped with a warning in the journal.
+Copy `.env.example` → `.env` and fill in values before running `make install`.
 
 ## Makefile
 
 ```bash
-make install   # sudo: install units and enable timer
-make purge     # sudo: disable and remove units
-make log       # journalctl -u clean-system -n 50
-make push      # push to all remotes
+make install    # sudo: generate service (resolves @SCRIPT_DIR@) + enable timer
+make purge      # sudo: disable and remove units
+make test-run   # sudo: simulate the weekly run (reads USER from .env)
+make log        # journalctl -u clean-system -n 50
+make log-scan   # last workspace scan log (/var/log/clean-system/)
+make push       # push to all remotes
+make lint       # shellcheck on all .sh files
 ```
 
 ## Install
 
 ```bash
+sudo make install
+# or directly:
 sudo bash install.sh
 ```
 
-Copies unit files from `systemd/` to `/etc/systemd/system/`, reloads systemd, enables timer.
+`install.sh` resolves `@SCRIPT_DIR@` in the service template, copies units to
+`/etc/systemd/system/`, creates `/var/log/clean-system/`, and enables the timer.
 
 ## Purge (uninstall)
 
 ```bash
-sudo bash purge.sh
+sudo make purge
 ```
 
-Stops timer/service, removes unit files, daemon-reload. Logs preserved in journal.
+Stops timer/service, removes unit files, daemon-reload.
+Logs preserved in `/var/log/clean-system/` — remove manually if needed.
 
 ## Notes
 
-- `Environment=HOME=/home/kpihx` in the service prevents `User=root` from using `/root` as home
-- `TOP_ROOT` targets `/var /usr /home /opt` only — avoids full `/` scan and the 3 GB RAM spike
-- `Gdrive_X` excluded from all `du` analysis (rclone remote — could scan cloud storage)
-- Keep `install.sh`, `purge.sh`, and `systemd/` unit files in sync with any new modules
+- `workspace_scan.sh` detects `.env` files in 3 tiers: `TRACKED IN GIT` / `NOT gitignored` / `gitignored ✓`
+- `clean_work.sh --safe` removes `__pycache__`, `.pytest_cache`, and build artifacts (`dist/`, `build/`, `target/`, `.next/`)
+- `TOP_ROOT` targets `/var /usr /home /opt` only — avoids full `/` scan and RAM spike
+- `DU_EXCLUDES` in `.env` — space-separated subdirs to skip from du analysis (rclone mounts)
+- Auto-confirm in `auto_clean.sh` uses `printf 'y%.0s' {1..100}` — compatible with `read -n 1` in all module confirm prompts

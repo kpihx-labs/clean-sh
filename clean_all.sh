@@ -32,7 +32,7 @@ echo -e "${PURPLE}===    TOTAL SYSTEM CLEANUP START    ===${NC}"
 echo -e "${PURPLE}========================================${NC}"
 
 # Stages
-STAGES=("clean_snap.sh" "clean_cache.sh" "clean_vscode.sh" "clean_work.sh" "clean_docker.sh" "clean_ai.sh")
+STAGES=("clean_snap.sh" "clean_cache.sh" "clean_editors.sh" "clean_work.sh" "clean_docker.sh" "clean_ai.sh")
 
 for stage in "${STAGES[@]}"; do
     if [ -f "$SCRIPT_DIR/$stage" ]; then

@@ -1,7 +1,6 @@
 .DEFAULT_GOAL := help
-BRANCH        := $(shell git rev-parse --abbrev-ref HEAD)
-USER_VAL      := $(shell grep '^USER=' .env 2>/dev/null | cut -d= -f2)
-USER_HOME     := /home/$(USER_VAL)
+# NOTE: no top-level $(shell ...) variables — they would run as root when
+# 'sudo make install' is used and pollute .git/ ownership. Use inline $$(...) in recipes.
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?##' $(MAKEFILE_LIST) | \
@@ -17,7 +16,10 @@ push:  ## Push current branch to all remotes
 push-tags:  ## Push all tags to all remotes
 	@for remote in $$(git remote); do git push "$$remote" --tags; done
 
-status:  ## git status --short
+status:  ## Show clean-system service + timer status (systemd)
+	@systemctl status clean-system.service clean-system.timer --no-pager 2>/dev/null || true
+
+git-status:  ## git status --short
 	@git status --short
 
 log:  ## Show recent service logs via journald
@@ -36,11 +38,10 @@ purge:  ## Disable timer and remove unit files — requires sudo
 	@sudo bash purge.sh
 
 test-run:  ## Simulate the weekly service run (reads USER from .env)
-	@if [ -z "$(USER_VAL)" ]; then \
-		echo "❌ USER not set in .env"; exit 1; \
-	fi
-	@echo "→ Running as root with HOME=$(USER_HOME)"
-	@sudo HOME=$(USER_HOME) bash auto_clean.sh
+	@_user="$$(grep '^USER=' .env 2>/dev/null | cut -d= -f2)"; \
+	if [ -z "$$_user" ]; then echo "❌ USER not set in .env"; exit 1; fi; \
+	echo "→ Running as root with HOME=/home/$$_user"; \
+	sudo HOME="/home/$$_user" bash auto_clean.sh
 
 lint:  ## Shellcheck on all .sh files
 	@shellcheck --shell=bash *.sh
