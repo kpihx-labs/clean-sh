@@ -1,7 +1,7 @@
 # clean — Weekly System Cleanup Suite
 
 Automated cleanup and disk-analysis suite for KπX Ubuntu workstation.
-Runs every Saturday at 10:00 via systemd timer; sends a Telegram report.
+Runs every 2 days at 21:30 via systemd timer; sends a Telegram report.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ clean/
 ├── purge.sh            # Disable timer, remove units (sudo required)
 ├── systemd/
 │   ├── clean-system.service   # Template — @SCRIPT_DIR@ replaced by install.sh
-│   └── clean-system.timer     # Weekly Saturday 10:00
+│   └── clean-system.timer     # Bi-daily 21:30
 └── .env                # Secrets + config (gitignored)
 ```
 
@@ -29,7 +29,7 @@ clean/
 | What | Detail |
 |------|--------|
 | Unit | `clean-system.timer` |
-| Schedule | Every Saturday at 10:00 (`OnCalendar=Sat *-*-* 10:00:00`) |
+| Schedule | Every 2nd day at 21:30 (`OnCalendar=Sat *-*-* 10:00:00`) |
 | Persistent | Yes — catches missed runs if machine was off |
 | Installed at | `/etc/systemd/system/` |
 
@@ -55,7 +55,7 @@ Copy `.env.example` → `.env` and fill in values before running `make install`.
 ```bash
 make install    # sudo: generate service (resolves @SCRIPT_DIR@) + enable timer
 make purge      # sudo: disable and remove units
-make test-run   # sudo: simulate the weekly run (reads USER from .env)
+make run   # sudo: simulate the weekly run (reads USER from .env)
 make log        # journalctl -u clean-system -n 50
 make log-scan   # last workspace scan log (/var/log/clean-system/)
 make push       # push to all remotes

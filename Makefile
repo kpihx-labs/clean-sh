@@ -37,7 +37,7 @@ install:  ## Install systemd units and enable timer — requires sudo
 purge:  ## Disable timer and remove unit files — requires sudo
 	@sudo bash purge.sh
 
-test-run:  ## Simulate the weekly service run (reads USER from .env)
+run:  ## Simulate the weekly service run (reads USER from .env)
 	@_user="$$(grep '^USER=' .env 2>/dev/null | cut -d= -f2)"; \
 	if [ -z "$$_user" ]; then echo "❌ USER not set in .env"; exit 1; fi; \
 	echo "→ Running as root with HOME=/home/$$_user"; \

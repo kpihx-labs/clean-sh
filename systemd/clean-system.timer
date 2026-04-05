@@ -1,8 +1,8 @@
 [Unit]
-Description=Run Weekly System Cleanup on Saturday
+Description=Run System Cleanup every 2 days at 21:30
 
 [Timer]
-OnCalendar=Sat *-*-* 10:00:00
+OnCalendar=*-*-1/2 21:30:00
 Persistent=true
 
 [Install]
